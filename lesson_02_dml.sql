@@ -12,13 +12,12 @@ TRUNCATE TABLE products RESTART IDENTITY CASCADE;
 INSERT INTO products(name, price)
 SELECT
   'Product ' || gs AS name,
-  ( (random() * 990) + 10 )::numeric(10,2) AS price  -- price from 10.00 to 1000.00
+  ( (random() * 990) + 10 )::numeric(10,2) AS price
 FROM generate_series(1, :PRODS) gs;
 COMMIT;
 
 BEGIN;
 TRUNCATE TABLE employees RESTART IDENTITY CASCADE;
--- We'll create some managers (top 100) and others will reference them
 INSERT INTO employees (name, position, salary, department_id, manager_id)
 SELECT
   'Employee ' || gs AS name,
@@ -27,7 +26,7 @@ SELECT
   ((gs % :DEPTS) + 1)::int AS department_id,
   CASE
     WHEN gs <= 100 THEN NULL
-    ELSE ((1 + (gs % 100))::int)  -- managers are ids 1..100
+    ELSE ((1 + (gs % 100))::int)
   END AS manager_id
 FROM generate_series(1, :EMPS) gs;
 COMMIT;
@@ -44,14 +43,11 @@ COMMIT;
 
 BEGIN;
 TRUNCATE TABLE orders RESTART IDENTITY CASCADE;
--- Generate orders with some NULL employee_id and some NULL customer_id
 INSERT INTO orders(order_date, amount, employee_id, customer_id)
 SELECT
   (current_date - ( (random()*3650)::int ) )::date AS order_date,  -- in last ~10 years
   CASE WHEN (random() < 0.02) THEN NULL ELSE ((random() * 5000)::numeric(10,2)) END AS amount,
-  -- ~10% of orders have NULL employee (simulate online orders)
   CASE WHEN random() < 0.10 THEN NULL ELSE ((1 + ( (gs % :EMPS )::int ))::int) END AS employee_id,
-  -- pick a random customer or NULL with a small probability
   CASE WHEN random() < 0.005 THEN NULL ELSE ((1 + ( ( (gs * 37) % :CUST )::int ))::int) END AS customer_id
 FROM generate_series(1, :ORDERS) gs;
 COMMIT;
